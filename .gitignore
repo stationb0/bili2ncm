@@ -1,0 +1,16 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local user session & cookies (NEVER commit!)
+data/
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db

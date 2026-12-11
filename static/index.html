@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bili2NCM · B站歌单转网易云</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-pink"></div>
+  <div class="bg-glow bg-glow-red"></div>
+
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-badge">
+          <span class="dot dot-bili"></span>
+          <span class="arrow">→</span>
+          <span class="dot dot-ncm"></span>
+        </div>
+        <div>
+          <h1>Bili2NCM · B站歌单转网易云</h1>
+          <p class="subtitle">复制 B 站视频链接，自动提取歌单、匹配高音质正版音源并一键建单</p>
+        </div>
+      </div>
+
+      <div class="auth-area" id="authArea">
+        <button class="btn btn-outline" id="btnOpenLogin">扫码登录网易云</button>
+      </div>
+    </header>
+
+    <!-- Step 1: Input Bar -->
+    <section class="card step-card">
+      <div class="step-header">
+        <span class="step-pill">1</span>
+        <h2>粘贴 B 站视频链接或 BV 号</h2>
+        <button class="btn-link ml-auto" id="btnManualMode" type="button">直接粘贴文本</button>
+      </div>
+
+      <div class="input-row">
+        <input
+          type="text"
+          id="biliUrlInput"
+          class="input input-lg"
+          placeholder="例如：https://www.bilibili.com/video/BV1xx411c7mD 或 b23.tv 短链 / BV号"
+        />
+        <button class="btn btn-primary btn-lg" id="btnParseVideo">
+          <span class="btn-text">解析视频</span>
+        </button>
+      </div>
+
+      <div class="advanced-toggle">
+        <button class="btn-link" id="btnToggleCookie" type="button">
+          ▸ 高级：B站 Cookie（可选，用于抓取风控评论）
+        </button>
+        <div class="advanced-box hidden" id="cookieBox">
+          <input
+            type="text"
+            id="biliCookieInput"
+            class="input"
+            placeholder="如果评论区抓不到置顶评论，可粘贴浏览器中的 B 站 Cookie（仅本地请求使用）"
+          />
+        </div>
+      </div>
+
+      <div class="status-msg hidden" id="parseStatus"></div>
+    </section>
+
+    <!-- Workspace: Step 2, 3, 4 -->
+    <div id="workspace" class="workspace hidden">
+      <!-- Step 2: Meta & Source -->
+      <section class="card step-card">
+        <div class="step-header">
+          <span class="step-pill">2</span>
+          <h2>歌单信息与来源文本</h2>
+          <span class="video-meta-tag hidden" id="videoMetaTag"></span>
+        </div>
+
+        <div class="meta-grid">
+          <div class="cover-column">
+            <div class="cover-wrapper" id="coverWrapper" title="点击更换封面">
+              <img id="coverPreview" src="" alt="歌单封面" class="cover-img hidden" />
+              <div class="cover-placeholder" id="coverPlaceholder">暂无封面</div>
+              <div class="cover-overlay">
+                <span>点击更换封面</span>
+              </div>
+            </div>
+            <input type="file" id="coverFileInput" accept="image/*" class="hidden" />
+            <div class="cover-actions">
+              <button class="btn btn-secondary btn-sm" id="btnCropCover" type="button" disabled>
+                裁剪封面
+              </button>
+              <button class="btn btn-ghost btn-sm" id="btnResetCover" type="button" disabled>
+                恢复视频封面
+              </button>
+            </div>
+          </div>
+
+          <div class="info-column">
+            <div class="field-group">
+              <div class="label-row">
+                <label for="playlistNameInput">歌单名称（默认使用完整视频标题，可自由修改）</label>
+                <span class="char-count" id="playlistNameCount">0 / 40</span>
+              </div>
+              <input
+                type="text"
+                id="playlistNameInput"
+                class="input"
+                placeholder="输入网易云歌单名称（网易云上限 40 字）"
+              />
+            </div>
+
+            <div class="source-tabs" id="sourceTabs">
+              <button class="tab-btn active" data-source="pinned_comment" type="button">
+                置顶评论 <span class="tab-count" id="countPinned">0</span>
+              </button>
+              <button class="tab-btn" data-source="desc" type="button">
+                视频简介 <span class="tab-count" id="countDesc">0</span>
+              </button>
+              <button class="tab-btn" data-source="pages" type="button">
+                分P列表 <span class="tab-count" id="countPages">0</span>
+              </button>
+              <button class="tab-btn" data-source="manual" type="button">
+                手动粘贴文本
+              </button>
+            </div>
+
+            <div class="source-editor">
+              <textarea
+                id="sourceTextarea"
+                class="textarea"
+                rows="5"
+                placeholder="这里会显示提取到的原文；如果格式特殊，也可以直接粘贴/修改文本后点击“从文本重新提取”"
+              ></textarea>
+              <div class="source-actions">
+                <span class="hint-text" id="commentNoteText"></span>
+                <button class="btn btn-secondary btn-sm" id="btnReparseText" type="button">
+                  从文本重新提取歌单
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Song List & NetEase Match -->
+      <section class="card step-card">
+        <div class="step-header">
+          <span class="step-pill">3</span>
+          <h2>编辑歌单 &amp; 网易云曲库匹配</h2>
+          <span class="summary-badge" id="songSummary">已选 0 首 · 已匹配 0 首</span>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button class="btn btn-secondary" id="btnMatchAll" type="button">
+              匹配网易云曲库
+            </button>
+            <button class="btn btn-outline" id="btnAddSong" type="button">
+              + 添加歌曲
+            </button>
+          </div>
+          <div class="toolbar-right">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chkSelectAll" checked />
+              <span>全选 / 取消</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="song-table-header">
+          <div class="col-check"></div>
+          <div class="col-title">歌曲名</div>
+          <div class="col-artist">歌手（可选）</div>
+          <div class="col-match">网易云匹配结果（可下拉切换或跳过）</div>
+          <div class="col-actions">操作</div>
+        </div>
+
+        <div id="songList" class="song-list"></div>
+
+        <div class="empty-songs hidden" id="emptySongs">
+          暂无解析出歌曲，可在上方切换“视频简介 / 手动粘贴文本”或点击“+ 添加歌曲”。
+        </div>
+      </section>
+
+      <!-- Step 4: Create Playlist -->
+      <section class="card step-card create-card">
+        <div class="create-row">
+          <div>
+            <h3>准备就绪</h3>
+            <p class="hint-text" id="createHint">
+              将自动创建网易云歌单、上传封面并导入所有已选且匹配成功的曲目
+            </p>
+          </div>
+          <button class="btn btn-accent btn-lg" id="btnCreatePlaylist" type="button">
+            一键创建网易云歌单
+          </button>
+        </div>
+
+        <div class="success-banner hidden" id="successBanner"></div>
+        <div class="status-msg hidden" id="createError"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- QR / Cookie Login Modal -->
+  <div class="modal-backdrop hidden" id="qrModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>登录网易云音乐</h3>
+        <button class="icon-btn" id="btnCloseModal" type="button" title="关闭">✕</button>
+      </div>
+      <div class="modal-tabs" id="loginTabs">
+        <button class="tab-btn active" data-login-tab="qr" type="button">扫码登录</button>
+        <button class="tab-btn" data-login-tab="cookie" type="button">Cookie 登录</button>
+      </div>
+      <div class="modal-body" id="qrTabPane">
+        <div class="qr-box">
+          <img id="qrImage" src="" alt="网易云登录二维码" class="qr-img hidden" />
+          <div class="qr-loading" id="qrLoading">正在生成二维码...</div>
+        </div>
+        <p class="qr-status" id="qrStatusText">请打开网易云音乐 App 扫一扫</p>
+        <button class="btn btn-ghost btn-sm" id="btnRefreshQr" type="button">刷新二维码</button>
+      </div>
+      <div class="modal-body hidden" id="cookieTabPane">
+        <p class="hint-text">
+          在浏览器打开 music.163.com 登录 → F12 → Application/网络 → 复制 MUSIC_U 或完整 Cookie 粘贴到下方
+        </p>
+        <textarea
+          id="ncmCookieInput"
+          class="textarea"
+          rows="4"
+          placeholder="粘贴 MUSIC_U=... 或完整 Cookie 字符串，也可以直接粘贴 MUSIC_U 的值"
+        ></textarea>
+        <button class="btn btn-accent" id="btnCookieLogin" type="button" style="width: 100%">
+          使用 Cookie 登录
+        </button>
+        <div class="status-msg hidden" id="cookieLoginStatus" style="width: 100%; margin-top: 0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cover Crop Modal -->
+  <div class="modal-backdrop hidden" id="cropModal">
+    <div class="modal-card crop-modal-card">
+      <div class="modal-header">
+        <h3>裁剪歌单封面（1:1 正方形）</h3>
+        <button class="icon-btn" id="btnCloseCropModal" type="button" title="关闭">✕</button>
+      </div>
+      <div class="crop-body">
+        <div class="crop-stage" id="cropStage">
+          <img id="cropImg" class="crop-img" src="" alt="待裁剪封面" draggable="false" />
+          <div class="crop-grid">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="crop-controls">
+          <div class="crop-zoom-row">
+            <span class="hint-text">缩放</span>
+            <input
+              type="range"
+              id="cropZoomSlider"
+              class="crop-slider"
+              min="1"
+              max="4"
+              step="0.01"
+              value="1"
+            />
+            <span class="crop-zoom-label" id="cropZoomLabel">100%</span>
+          </div>
+          <p class="hint-text" style="text-align: center">鼠标拖拽移动位置 · 滚轮缩放</p>
+        </div>
+
+        <div class="crop-footer">
+          <button class="btn btn-ghost btn-sm" id="btnCropReset" type="button">重置位置</button>
+          <div class="crop-footer-right">
+            <button class="btn btn-outline btn-sm" id="btnCropCancel" type="button">取消</button>
+            <button class="btn btn-accent btn-sm" id="btnCropConfirm" type="button">确认裁剪</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

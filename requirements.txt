@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+httpx
+pycryptodome
+pillow
+qrcode[pil]
+python-multipart
